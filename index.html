@@ -231,13 +231,13 @@ var THEMES = {
     n:'蜜桃', bg:'#fdf7f9', card:'#ffffff', ink:'#3a2f33', ink2:'#7a6a70',
     muted:'#ab9aa1', line:'#f3e9ec', accent:'#e87fa0', shadow:'0 2px 11px rgba(200,130,150,.12)',
     pal:[['#f9c5d8','#9c3a6e'],['#fbd0bf','#9c5238'],['#ffc2bd','#a83f35'],['#e6cdf4','#6a47a8'],
-         ['#cdd6f6','#44569e'],['#f8d4e6','#9c4a82'],['#f3d0e2','#8a4a72'],['#e9c9e0','#7a4a6e']]
+         ['#cdd6f6','#44569e'],['#f7c2d8','#b13a72'],['#f3d0e2','#8a4a72'],['#e9c9e0','#7a4a6e']]
   },
   blue: {
     n:'蓝莓', bg:'#f6f9fc', card:'#ffffff', ink:'#2f3a45', ink2:'#64707c',
     muted:'#9aa6b2', line:'#e9eef4', accent:'#6aa6e0', shadow:'0 2px 10px rgba(120,150,180,.12)',
     pal:[['#cfeaf0','#2f6b78'],['#cfe0f5','#3f6b94'],['#bfe0ec','#2f6b82'],['#d3d4f4','#44509e'],
-         ['#c6dcf7','#2f5f93'],['#f8d4e6','#9c4a82'],['#cfe3f0','#3a6b8a'],['#d6e6f2','#3a5f82']]
+         ['#c6dcf7','#2f5f93'],['#bcd9f6','#2f6b9e'],['#cfe3f0','#3a6b8a'],['#d6e6f2','#3a5f82']]
   },
   green: {
     n:'青柠', bg:'#f3f9f3', card:'#ffffff', ink:'#2f3a33', ink2:'#5f6b5e',
@@ -249,7 +249,7 @@ var THEMES = {
     n:'暗夜', bg:'#1b1a1f', card:'#26242b', ink:'#f1ede6', ink2:'#b6afa4',
     muted:'#8b847a', line:'#34323b', accent:'#ff9c82', shadow:'0 2px 12px rgba(0,0,0,.40)',
     pal:[['#234b3a','#9fe3c2'],['#4d3f1c','#ffe1a0'],['#4a2f2c','#ffc9bc'],['#372b4c','#d9c4f6'],
-         ['#213f54','#b6dcfa'],['#3f2a3c','#f6c8e4'],['#234341','#b4e6df'],['#3a352f','#ece3d6']]
+         ['#213f54','#b6dcfa'],['#3a3550','#b9a7e6'],['#234341','#b4e6df'],['#3a352f','#ece3d6']]
   }
 };
 var THEME_ORDER = ['classic','pink','blue','green','night'];
@@ -261,10 +261,12 @@ var BUILTIN = [
   {k:'home', n:'居家',   ci:2},
   {k:'ret',  n:'退换',   ci:3},
   {k:'work', n:'上班做', ci:4},
+  {k:'web',  n:'网页优化', ci:6},
+  {k:'idle', n:'空闲',   ci:7},
   {k:'todo', n:'待整理', ci:5}
 ];
 
-var state = { items: [], cats: [], view: null, theme: 'classic', lastLight: 'classic' };
+var state = { items: [], cats: [], view: null, theme: 'classic', lastLight: 'classic', day: '' };
 var sessionSkip = [];   /* 本次会话里"换一件"跳过的，刷新即重置（不持久，免维护） */
 
 /* ---------------- storage ---------------- */
@@ -277,15 +279,27 @@ function load(){
       if(d.view) state.view = d.view;
       if(THEMES[d.theme]) state.theme = d.theme;
       if(THEMES[d.lastLight]) state.lastLight = d.lastLight;
+      if(d.day) state.day = d.day;
     }
   }catch(e){}
 }
 function save(){
   try{ localStorage.setItem(KEY, JSON.stringify({
-    v:1, view:state.view, theme:state.theme, lastLight:state.lastLight, cats:state.cats, items:state.items
+    v:1, view:state.view, theme:state.theme, lastLight:state.lastLight, day:state.day, cats:state.cats, items:state.items
   })); }catch(e){}
 }
 function isArr(x){ return Object.prototype.toString.call(x) === '[object Array]'; }
+/* 每天打开：新一轮，把"先不浮"和"换一件"跳过的都放回来 */
+function checkNewDay(){
+  var n=new Date();
+  var key=fmt(n.getFullYear(), n.getMonth()+1, n.getDate());
+  if(state.day !== key){
+    state.day = key;
+    state.items.forEach(function(i){ i.quiet=false; });
+    sessionSkip=[];
+    save();
+  }
+}
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 
 /* ---------------- 分类表（内置 + 自定义） ---------------- */
@@ -308,7 +322,9 @@ var RULES = [
   ['pay',  /(到期|续费|續費|交费|繳費|缴费|缴|繳|会员|會員|年费|月费|话费|账单|帐单|水电|物业|物業|房租|租金|宽带|寬帶|保费|充值|还款|還款|信用卡)/],
   ['home', /(回家|在家|家里|家裡|居家|电表|水表|電表|水錶|阳台|陽台|厨房|廚房|卧室|臥室|扫地|掃地|洗衣|收拾|打扫|打掃)/],
   ['ret',  /(退货|退貨|退款|售后|售後|换货|換貨|退换|退換|申请|申請|退)/],
-  ['work', /(上班|公司|工位|办公|辦公|同事|开会|開會|工作|发票|發票|报销|報銷)/]
+  ['work', /(上班|公司|工位|办公|辦公|同事|开会|開會|工作|发票|發票|报销|報銷)/],
+  ['web',  /(网页|網頁|网站|網站|页面|頁面|配色|布局|按钮|按鈕|前端|样式|樣式|优化|優化|改版)/],
+  ['idle', /(空闲|沒事干|没事干|没事做|闲着|閒著|无聊|無聊|打发时间|打發時間|消磨|随便逛|隨便逛)/]
 ];
 function classify(t){
   for(var i=0;i<state.cats.length;i++){
@@ -402,7 +418,15 @@ function surfaceItem(){
   if(!pool.length) return null;
   var due=pool.filter(function(i){ return i.due; }).sort(function(a,b){ return a.due<b.due?-1:1; });
   if(due.length) return due[0];
-  return pool.slice().sort(function(a,b){ return (a.created||0)-(b.created||0); })[0];
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+
+/* 全部显示：把"先不浮"和"换一件"跳过的都放回来，回到今日浮现 */
+function refloatAll(){
+  state.items.forEach(function(i){ i.quiet=false; });
+  sessionSkip=[];
+  state.view=null;
+  save(); render(); toast('都浮上来啦');
 }
 
 function render(){
@@ -441,6 +465,12 @@ function render(){
     var arr=viewItems(state.view);
     if(!arr.length) emptyBox(main,'这里还空着');
     else arr.forEach(function(it){ main.appendChild(itemNode(it)); });
+    if(state.view==='all'){
+      var rb=document.createElement('button'); rb.className='more-link';
+      rb.textContent='把这些重新浮上去 ›';
+      rb.onclick=refloatAll;
+      main.appendChild(rb);
+    }
     return;
   }
 
@@ -450,17 +480,12 @@ function render(){
   if(!surf){
     var e=document.createElement('div'); e.className='surface empty-surface';
     if(active.length){
-      var nonQuiet=active.filter(function(i){ return !i.quiet; });
-      if(!nonQuiet.length){
-        e.innerHTML='<div class="lab">今日浮现</div><div class="txt">这几件都设了「先不浮」</div><div class="due">去「全部」里点开任意一条，可改回浮现</div>';
-      } else {
-        e.innerHTML='<div class="lab">今日浮现</div><div class="txt">都先放着了</div><div class="due">这一轮不浮了 · <button id="unskip" style="background:none;color:var(--ink2);text-decoration:underline;font-weight:600">再看一遍</button></div>';
-      }
+      e.innerHTML='<div class="lab">今日浮现</div><div class="txt">这一轮没浮出来的都收着了</div><div class="due">想看全部就点 · <button id="refloat" style="background:none;color:var(--ink2);text-decoration:underline;font-weight:600">全部显示</button></div>';
     } else {
       e.innerHTML='<div class="lab">今日浮现</div><div class="txt">暂时没什么要惦记的</div><div class="due">想到什么，往下面写就行</div>';
     }
     main.appendChild(e);
-    var us=$('unskip'); if(us) us.onclick=function(){ sessionSkip=[]; render(); };
+    var rf=$('refloat'); if(rf) rf.onclick=refloatAll;
     return;
   }
   main.appendChild(surfaceNode(surf));
@@ -680,6 +705,7 @@ function openTheme(){
 /* 更多 */
 function openMore(){
   var h='<h3>顺手</h3>'+
+    '<button class="row" id="mRefloat">全部显示 · 重新浮上去<span class="cnt">›</span></button>'+
     '<button class="row" id="mTheme">换个颜色<span class="cnt">'+THEMES[state.theme].n+' ›</span></button>'+
     '<button class="row" id="mCat">我的分类<span class="cnt">'+allCats().length+' 个 ›</span></button>'+
     '<div class="sec">备份</div>'+
@@ -690,6 +716,7 @@ function openMore(){
     '<button class="row" id="mHome">怎么加到手机主屏<span class="cnt">›</span></button>'+
     '<div class="sec">共 '+state.items.length+' 条，都存在这台手机里</div>';
   openSheet(h, function(){
+    $('mRefloat').onclick=function(){ refloatAll(); closeSheet(); };
     $('mTheme').onclick=openTheme;
     $('mCat').onclick=openCatManage;
     $('mExp').onclick=openExport;
@@ -769,7 +796,7 @@ $('btnFilter').onclick=function(){ state.view = state.view ? null : 'all'; rende
 $('btnMore').onclick=openMore;
 document.addEventListener('visibilitychange', function(){ if(!document.hidden) render(); });
 
-load(); render();
+load(); checkNewDay(); render();
 })();
 </script>
 </body>
