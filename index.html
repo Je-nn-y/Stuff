@@ -412,12 +412,11 @@ function greeting(){
 function activeItems(){ return state.items.filter(function(i){ return !i.done; }); }
 function dueSoon(){ return activeItems().filter(function(i){ return i.due && dayDiff(i.due) <= 3; }); }
 
-/* 今日浮现：优先快到期，否则最早没办的；quiet 与本次"换一件"跳过的不浮 */
+/* 今日浮现：所有可浮条目（含到期）纯随机浮一件；quiet 与本次"换一件"跳过的不浮 */
 function surfaceItem(){
   var pool=activeItems().filter(function(i){ return !i.quiet && sessionSkip.indexOf(i.id)<0; });
   if(!pool.length) return null;
-  var due=pool.filter(function(i){ return i.due; }).sort(function(a,b){ return a.due<b.due?-1:1; });
-  if(due.length) return due[0];
+  /* 真·随机：所有可浮条目（含到期）一视同仁随机浮，不再让到期的插队 */
   return pool[Math.floor(Math.random()*pool.length)];
 }
 
