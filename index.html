@@ -35,7 +35,7 @@ button{border:0;background:none;padding:0;cursor:pointer}
 
 .wrap{max-width:560px;margin:0 auto;padding:0 20px}
 
-header{padding:calc(env(safe-area-inset-top) + 46px) 0 10px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+header{padding:34px 0 6px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 .hello{font-size:27px;font-weight:700;letter-spacing:.5px}
 .corner{display:flex;gap:8px;padding-bottom:6px}
 .corner button{
@@ -407,7 +407,7 @@ function greeting(){
   if(h<18) return '下午好';
   return '晚上好';
 }
-function activeItems(){ return state.items.filter(function(i){ return !i.done; }); }
+function activeItems(){ return state.items.filter(function(i){ return !i.done && !i.dropped; }); }
 function dueSoon(){ return activeItems().filter(function(i){ return i.due && dayDiff(i.due) <= 3; }); }
 
 /* 今日浮现：所有可浮条目（含到期）纯随机浮一件；quiet 与本次"换一件"跳过的不浮 */
@@ -513,12 +513,17 @@ function surfaceNode(it){
         '<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></span>'+
         '<span class="cap">先不浮</span>'+
       '</button>'+
+      '<button class="s-ic s-drop" aria-label="不做了">'+
+        '<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg></span>'+
+        '<span class="cap">不做了</span>'+
+      '</button>'+
     '</div>';
   var chk=el.querySelector('.schk'); chk.style.borderColor=fg;
   chk.onclick=function(e){ e.stopPropagation(); it.done=true; it.doneAt=Date.now(); save(); render(); toast('搞定一件'); };
   el.querySelector('.stxt').onclick=function(){ openItemSheet(it); };
   el.querySelector('.s-swap').onclick=function(){ sessionSkip.push(it.id); render(); };
   el.querySelector('.s-quiet').onclick=function(){ it.quiet=true; save(); render(); toast('这条先不浮了'); };
+  el.querySelector('.s-drop').onclick=function(){ it.dropped=true; save(); render(); toast('不做了，在「不做了」里能放回'); };
   return el;
 }
 
@@ -526,12 +531,14 @@ function filterList(){
   var l = [{k:'all',n:'全部',ci:-1},{k:'due',n:'快到期',ci:1}];
   allCats().forEach(function(c){ l.push({k:c.k, n:c.n, ci:c.ci}); });
   l.push({k:'done', n:'已搞定', ci:-1});
+  l.push({k:'drop', n:'不做了', ci:-1});
   return l;
 }
 function viewItems(k){
   var all=state.items;
   if(k==='done') return all.filter(function(i){ return i.done; });
-  var act=all.filter(function(i){ return !i.done; });
+  if(k==='drop') return all.filter(function(i){ return i.dropped; });
+  var act=activeItems();
   if(k==='all') return act;
   if(k==='due') return act.filter(function(i){ return !!i.due; }).sort(function(a,b){ return a.due<b.due?-1:1; });
   return act.filter(function(i){ return i.cat===k; });
@@ -540,20 +547,20 @@ function viewItems(k){
 function itemNode(it){
   var c=getCat(it.cat), bg=catBg(c), fg=catFg(c);
   var el=document.createElement('div');
-  el.className='item'+(it.done?' is-done':'');
+  el.className='item'+((it.done||it.dropped)?' is-done':'');
   el.innerHTML=
     '<button class="chk'+(it.done?' done':'')+'" aria-label="完成"></button>'+
     '<div class="body"><div class="txt">'+esc(it.text)+'</div><div class="meta">'+
       '<button class="tag" style="background:'+bg+';color:'+fg+'">'+esc(c.n)+'</button>'+
       (it.due?'<span class="due">'+dueText(it.due)+'</span>':'')+
-      (it.done?'<button class="restore">恢复</button>':'')+
+      ((it.done||it.dropped)?'<button class="restore">'+(it.dropped?'放回':'恢复')+'</button>':'')+
     '</div></div>';
   var chk=el.querySelector('.chk');
   if(it.done){ chk.style.background=bg; chk.style.borderColor=bg; chk.style.color=fg; }
   chk.onclick=function(){ it.done=!it.done; it.doneAt=it.done?Date.now():0; save(); render(); };
   el.querySelector('.tag').onclick=function(){ openItemSheet(it); };
   var r=el.querySelector('.restore');
-  if(r) r.onclick=function(){ it.done=false; save(); render(); toast('放回来了'); };
+  if(r) r.onclick=function(){ it.done=false; it.dropped=false; save(); render(); toast('放回来了'); };
   return el;
 }
 function emptyBox(main,msg){
@@ -586,7 +593,10 @@ function openItemSheet(it){
   h+= it.quiet
     ? '<button class="row" id="unQuiet">让它在「今日浮现」里出现<span class="cnt">›</span></button>'
     : '<button class="row" id="setQuiet">先不浮：别在「今日浮现」里出现<span class="cnt">›</span></button>';
-  h+='<div class="btns"><button class="danger" id="delIt">删掉这条</button><button id="cl">关掉</button></div>';
+  h+= it.dropped
+    ? '<button class="row" id="unDrop">不做了？把它放回来<span class="cnt">›</span></button>'
+    : '<button class="row" id="setDrop">不做了：收进「不做了」<span class="cnt">›</span></button>';
+  h+='<div class="btns"><button class="danger" id="delIt">永久删掉</button><button id="cl">关掉</button></div>';
   openSheet(h, function(){
     var bs=$('sheetBody').querySelectorAll('.tag[data-cat]');
     for(var i=0;i<bs.length;i++)(function(b){
@@ -600,6 +610,8 @@ function openItemSheet(it){
     };
     var sq=$('setQuiet'); if(sq) sq.onclick=function(){ it.quiet=true; save(); render(); closeSheet(); toast('这条先不浮了'); };
     var uq=$('unQuiet'); if(uq) uq.onclick=function(){ it.quiet=false; save(); render(); closeSheet(); toast('好了，会再浮出来'); };
+    var sd2=$('setDrop'); if(sd2) sd2.onclick=function(){ it.dropped=true; save(); render(); closeSheet(); toast('不做了，在「不做了」里能放回'); };
+    var ud2=$('unDrop'); if(ud2) ud2.onclick=function(){ it.dropped=false; save(); render(); closeSheet(); toast('放回来了'); };
     $('delIt').onclick=function(){
       if(confirm('删掉「'+it.text+'」？')){
         state.items=state.items.filter(function(x){ return x.id!==it.id; });
