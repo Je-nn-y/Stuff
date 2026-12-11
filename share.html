@@ -1,1 +1,35 @@
-test
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#fbfaf7">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+<title>顺手</title>
+<link rel="stylesheet" href="share.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="hello" id="hello">你好</div>
+    <div class="corner">
+      <button id="btnFilter">全部</button>
+      <button id="btnNight" class="icn" aria-label="暗夜模式"></button>
+      <button id="btnMore">···</button>
+    </div>
+  </header>
+  <main id="list"></main>
+</div>
+<div class="composer">
+  <form id="form" autocomplete="off">
+    <input id="input" placeholder="你要做什么？" enterkeyhint="done" autocomplete="off">
+    <button id="send" type="submit">记下</button>
+  </form>
+</div>
+<div class="mask" id="mask"></div>
+<div class="sheet" id="sheet"><div class="sheet-in"><div class="grab"></div><div id="sheetBody"></div></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fileInput" class="hidefile" accept=".json,application/json,text/plain">
+<script src="share.js"></script>
+</body>
+</html>
