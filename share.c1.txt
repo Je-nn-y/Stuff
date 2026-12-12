@@ -1,0 +1,161 @@
+(function(){
+'use strict';
+var KEY = 'shunshou.share.v1';
+var UPDATE_NOTE = '设置重新整理过了，更好找了；新增「想改点什么」，有建议可以直接写。';
+var THEMES = {
+classic: {
+n:'鲜果', bg:'#fbf7f2', card:'#ffffff', ink:'#3a3733', ink2:'#6f665e',
+muted:'#a89e92', line:'#efe8e0', accent:'#f3b6a8', shadow:'0 2px 10px rgba(180,150,130,.12)',
+pal:[['#bfe3d2','#2f6b51'],['#f6e7a8','#8a6d2f'],['#f8cfc9','#9c5b50'],['#ddd0f2','#6b54a0'],
+['#cfe3f5','#3f6b94'],['#f8d4e6','#9c4a82'],['#b4e6df','#1f6b63'],['#d9e6dd','#4a6b57']]
+},
+pink: {
+n:'蜜桃', bg:'#fdf7f9', card:'#ffffff', ink:'#3a2f33', ink2:'#7a6a70',
+muted:'#ab9aa1', line:'#f3e9ec', accent:'#e87fa0', shadow:'0 2px 11px rgba(200,130,150,.12)',
+pal:[['#f9c5d8','#9c3a6e'],['#fbd0bf','#9c5238'],['#ffc2bd','#a83f35'],['#e6cdf4','#6a47a8'],
+['#cdd6f6','#44569e'],['#f7c2d8','#b13a72'],['#f3d0e2','#8a4a72'],['#e9c9e0','#7a4a6e']]
+},
+blue: {
+n:'蓝莓', bg:'#f6f9fc', card:'#ffffff', ink:'#2f3a45', ink2:'#64707c',
+muted:'#9aa6b2', line:'#e9eef4', accent:'#6aa6e0', shadow:'0 2px 10px rgba(120,150,180,.12)',
+pal:[['#cfeaf0','#2f6b78'],['#cfe0f5','#3f6b94'],['#bfe0ec','#2f6b82'],['#d3d4f4','#44509e'],
+['#c6dcf7','#2f5f93'],['#bcd9f6','#2f6b9e'],['#cfe3f0','#3a6b8a'],['#d6e6f2','#3a5f82']]
+},
+green: {
+n:'青柠', bg:'#f3f9f3', card:'#ffffff', ink:'#2f3a33', ink2:'#5f6b5e',
+muted:'#9aa89e', line:'#e6efe6', accent:'#5bbf8a', shadow:'0 2px 10px rgba(120,160,130,.12)',
+pal:[['#d8efdf','#2f6b3f'],['#c9eccb','#2d6b3a'],['#bff0d6','#1f6b45'],['#ccead0','#356b42'],
+['#def0d2','#4a6b38'],['#c3ecd8','#1f6b5a'],['#d5edd9','#2f6b4f'],['#e0f1d6','#4a6b32']]
+},
+night: {
+n:'暗夜', bg:'#1b1a1f', card:'#26242b', ink:'#f1ede6', ink2:'#b6afa4',
+muted:'#8b847a', line:'#34323b', accent:'#ff9c82', shadow:'0 2px 12px rgba(0,0,0,.40)',
+pal:[['#234b3a','#9fe3c2'],['#4d3f1c','#ffe1a0'],['#4a2f2c','#ffc9bc'],['#372b4c','#d9c4f6'],
+['#213f54','#b6dcfa'],['#3a3550','#b9a7e6'],['#234341','#b4e6df'],['#3a352f','#ece3d6']]
+}
+};
+var THEME_ORDER = ['classic','pink','blue','green','night'];
+var BUILTIN = [
+{k:'buy',    n:'要买',     ci:0},
+{k:'pay',    n:'缴费',     ci:1},
+{k:'home',   n:'居家',     ci:2},
+{k:'ret',    n:'退换',     ci:3},
+{k:'health', n:'看病健康', ci:4},
+{k:'web',    n:'网页优化', ci:6},
+{k:'idle',   n:'闲得没事干', ci:7},
+{k:'todo',   n:'待整理',   ci:5}
+];
+var state = { items: [], cats: [], view: null, theme: 'classic', lastLight: 'classic', day: '' };
+var sessionSkip = [];
+function load(){
+try{
+var d = JSON.parse(localStorage.getItem(KEY) || 'null');
+if(d){
+if(isArr(d.items)) state.items = d.items;
+if(isArr(d.cats))  state.cats  = d.cats;
+if(d.view) state.view = d.view;
+if(THEMES[d.theme]) state.theme = d.theme;
+if(THEMES[d.lastLight]) state.lastLight = d.lastLight;
+if(d.day) state.day = d.day;
+}
+}catch(e){}
+}
+function save(){
+try{ localStorage.setItem(KEY, JSON.stringify({
+v:1, view:state.view, theme:state.theme, lastLight:state.lastLight, day:state.day, cats:state.cats, items:state.items
+})); }catch(e){}
+}
+function isArr(x){ return Object.prototype.toString.call(x) === '[object Array]'; }
+function checkNewDay(){
+var n=new Date();
+var key=fmt(n.getFullYear(), n.getMonth()+1, n.getDate());
+if(state.day !== key){
+state.day = key;
+state.items.forEach(function(i){ i.quiet=false; });
+sessionSkip=[];
+save();
+}
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function allCats(){ return BUILTIN.concat(state.cats); }
+function getCat(k){
+var a = allCats();
+for(var i=0;i<a.length;i++) if(a[i].k === k) return a[i];
+return BUILTIN[BUILTIN.length-1];
+}
+function pal(ci){
+var p = THEMES[state.theme].pal;
+return p[(ci|0) % p.length];
+}
+function catBg(c){ return pal(c.ci)[0]; }
+function catFg(c){ return pal(c.ci)[1]; }
+var RULES = [
+['health', /(看病|医院|醫院|挂号|掛號|医生|醫生|吃药|吃藥|买药|買藥|药房|藥房|药店|藥店|体检|體檢|复诊|複診|复查|複查|牙|疫苗|理疗|理療|就诊|就診|问诊|問診|皮肤|皮膚|过敏|過敏|感冒|发烧|發燒|疼痛|心理咨询|心理諮詢|健康)/],
+['buy',  /(买|購|购|缺|没了|沒了|用完了|用完|快没了|快沒|囤)/],
+['pay',  /(到期|续费|續費|交费|繳費|缴费|缴|繳|会员|會員|年费|月费|话费|账单|帐单|水电|物业|物業|房租|租金|宽带|寬帶|保费|充值|还款|還款|信用卡)/],
+['home', /(回家|在家|家里|家裡|居家|电表|水表|電表|水錶|阳台|陽台|厨房|廚房|卧室|臥室|扫地|掃地|洗衣|收拾|打扫|打掃)/],
+['ret',  /(退货|退貨|退款|售后|售後|换货|換貨|退换|退換|申请|申請|退)/],
+['web',  /(网页|網頁|网站|網站|页面|頁面|配色|布局|按钮|按鈕|前端|样式|樣式|优化|優化|改版)/],
+['idle', /(闲得没事干|空闲|沒事干|没事干|没事做|闲着|閒著|无聊|無聊|打发时间|打發時間|消磨|随便逛|隨便逛)/]
+];
+function classify(t){
+for(var i=0;i<state.cats.length;i++){
+var c = state.cats[i];
+if(c.n && c.n.length >= 2 && t.indexOf(c.n) >= 0) return c.k;
+}
+for(var j=0;j<RULES.length;j++){ if(RULES[j][1].test(t)) return RULES[j][0]; }
+return 'todo';
+}
+function pad(n){ return n<10 ? '0'+n : ''+n; }
+function fmt(y,m,d){ return y+'-'+pad(m)+'-'+pad(d); }
+function today0(){ var n=new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
+function parseKey(s){ var p=String(s).split('-'); return new Date(+p[0], +p[1]-1, +p[2]); }
+function dayDiff(s){ return Math.round((parseKey(s) - today0()) / 86400000); }
+function extractDate(t){
+var now = new Date(), m;
+m = t.match(/(\d{4})\s*[-\/年.]\s*(\d{1,2})\s*[-\/月.]\s*(\d{1,2})/);
+if(m && +m[2]>=1 && +m[2]<=12 && +m[3]>=1 && +m[3]<=31) return fmt(+m[1], +m[2], +m[3]);
+m = t.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*[号日]?/);
+if(m && +m[1]>=1 && +m[1]<=12 && +m[2]>=1 && +m[2]<=31){
+var y = now.getFullYear();
+if(new Date(y, +m[1]-1, +m[2]) < today0()) y += 1;
+return fmt(y, +m[1], +m[2]);
+}
+m = t.match(/(^|[^\d])(\d{1,2})\s*[号日](?![\d])/);
+if(m && +m[2]>=1 && +m[2]<=31){
+var yy = now.getFullYear(), mm = now.getMonth()+1;
+if(new Date(yy, mm-1, +m[2]) < today0()){ mm++; if(mm>12){ mm=1; yy++; } }
+return fmt(yy, mm, +m[2]);
+}
+if(/今天/.test(t)) return fmt(now.getFullYear(), now.getMonth()+1, now.getDate());
+if(/明天/.test(t)){ var a=new Date(today0().getTime()+86400000); return fmt(a.getFullYear(), a.getMonth()+1, a.getDate()); }
+if(/后天|後天/.test(t)){ var b=new Date(today0().getTime()+172800000); return fmt(b.getFullYear(), b.getMonth()+1, b.getDate()); }
+return null;
+}
+function dueText(s){ var d = parseKey(s); return (d.getMonth()+1)+'月'+d.getDate()+'日到期'; }
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+/* ---------------- 访问次数（免费计数，不需要服务器） ---------------- */
+var VIEW_NS = 'daynote2026', VIEW_KEY = 'views', VIEW_COUNT = null;
+function viewURL(act){ return 'https://abacus.jasoncameron.dev/'+act+'/'+VIEW_NS+'/'+VIEW_KEY; }
+function hitView(){
+try{
+fetch(viewURL('hit'), {mode:'cors'}).then(function(r){ return r.ok?r.json():null; })
+.then(function(d){ if(d && typeof d.value==='number') VIEW_COUNT=d.value; }).catch(function(){});
+}catch(e){}
+}
+function readView(cb){
+try{
+fetch(viewURL('get'), {mode:'cors'}).then(function(r){ return r.ok?r.json():null; })
+.then(function(d){ cb(d && typeof d.value==='number' ? d.value : VIEW_COUNT); }).catch(function(){ cb(VIEW_COUNT); });
+}catch(e){ cb(VIEW_COUNT); }
+}
+var tTimer;
+function toast(msg){
+var t=$('toast'); t.textContent=msg; t.classList.add('on');
+clearTimeout(tTimer); tTimer=setTimeout(function(){ t.classList.remove('on'); }, 1800);
+}
+function copyText(str, ok){
+var done=function(){ toast(ok||'已复制'); };
+function fb(){
+var ta=docu
