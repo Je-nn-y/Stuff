@@ -1,4 +1,4 @@
-";q++)(function(b){
+;q++)(function(b){
 b.onclick=function(){
 var c=state.cats.filter(function(x){ return x.k===b.getAttribute('data-edit'); })[0];
 if(c) openEditCat(c);
