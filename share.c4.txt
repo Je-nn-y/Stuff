@@ -1,0 +1,173 @@
+";q++)(function(b){
+b.onclick=function(){
+var c=state.cats.filter(function(x){ return x.k===b.getAttribute('data-edit'); })[0];
+if(c) openEditCat(c);
+};
+})(es[q]);
+var ds=$('sheetBody').querySelectorAll('[data-del]');
+for(var i=0;i<ds.length;i++)(function(b){
+b.onclick=function(){
+var k=b.getAttribute('data-del');
+var c=getCat(k);
+var used=state.items.filter(function(x){ return x.cat===k; }).length;
+if(!confirm('删掉分类「'+c.n+'」？'+(used?'它下面 '+used+' 条会回到「待整理」。':''))) return;
+state.cats=state.cats.filter(function(x){ return x.k!==k; });
+state.items.forEach(function(x){ if(x.cat===k) x.cat='todo'; });
+if(state.view===k) state.view='all';
+save(); render(); openCatManage();
+};
+})(ds[i]);
+$('cmAdd').onclick=function(){ openNewCat(null); };
+$('cmClose').onclick=closeSheet;
+});
+}
+/* 换配色 */
+function openTheme(){
+var h='<h3>换个颜色</h3>';
+THEME_ORDER.forEach(function(k){
+var t=THEMES[k], sw='';
+t.pal.slice(0,5).forEach(function(p){ sw+='<i style="background:'+p[0]+'"></i>'; });
+h+='<button class="row" data-t="'+k+'"><span>'+t.n+(k===state.theme?' ·':'')+'</span><span class="swatch">'+sw+'</span></button>';
+});
+h+='<div class="btns"><button id="thClose">好了</button></div>';
+openSheet(h, function(){
+var rs=$('sheetBody').querySelectorAll('[data-t]');
+for(var i=0;i<rs.length;i++)(function(b){
+b.onclick=function(){ var k=b.getAttribute('data-t'); if(k!=='night') state.lastLight=k; state.theme=k; save(); render(); openTheme(); };
+})(rs[i]);
+$('thClose').onclick=closeSheet;
+});
+}
+/* 更多 */
+function openMore(){
+var h='<h3>顺手</h3>'+
+'<button class="row" id="mGuide">使用说明<span class="cnt">›</span></button>'+
+'<button class="row" id="mNew">更新了什么<span class="cnt">›</span></button>'+
+'<button class="row" id="mWish">想改点什么<span class="cnt">›</span></button>'+
+'<button class="row" id="mBackup">备份：导出 / 导入<span class="cnt">›</span></button>'+
+'<button class="row" id="mTheme">换个颜色<span class="cnt">'+THEMES[state.theme].n+' ›</span></button>'+
+'<button class="row" id="mCat">我的分类<span class="cnt">'+allCats().length+' 个 ›</span></button>'+
+'<button class="row" id="mHome">加到手机主屏<span class="cnt">›</span></button>'+
+'<div class="row">被打开过 <span class="cnt" id="viewN" style="margin-left:6px">…</span> 次</div>';
+openSheet(h, function(){
+$('mGuide').onclick=openGuide;
+$('mNew').onclick=openWhatsNew;
+$('mWish').onclick=openWish;
+$('mBackup').onclick=openBackup;
+$('mTheme').onclick=openTheme;
+$('mCat').onclick=openCatManage;
+$('mHome').onclick=openHomeTip;
+readView(function(n){ var el=$('viewN'); if(el) el.textContent = (n===null?'记不清':n); });
+});
+}
+/* 更新了什么 */
+function openWhatsNew(){
+openSheet('<h3>更新了什么</h3><div class="tip">'+esc(UPDATE_NOTE)+'</div>'+
+'<div class="btns"><button class="main" id="nwOk">知道了</button></div>', function(){
+$('nwOk').onclick=closeSheet;
+});
+}
+/* 想改点什么：写下建议，复制发给我 */
+function openWish(){
+openSheet('<h3>想改点什么</h3>'+
+'<textarea id="wishTa" placeholder="想加什么功能？哪里不好用？写下来"></textarea>'+
+'<div class="btns"><button class="main" id="wishCopy">复制建议</button><button id="wishClose">关掉</button></div>', function(){
+$('wishCopy').onclick=function(){
+var v=$('wishTa').value.trim();
+if(!v){ toast('先写点想法'); return; }
+copyText('【顺手·建议】'+v, '复制好了，发给我就行');
+};
+$('wishClose').onclick=closeSheet;
+});
+}
+/* 备份：二级区 */
+function openBackup(){
+openSheet('<h3>备份</h3>'+
+'<button class="row" id="bkExp">导出（复制文本）<span class="cnt">›</span></button>'+
+'<button class="row" id="bkImp">导入（粘贴文本）<span class="cnt">›</span></button>', function(){
+$('bkExp').onclick=openExport;
+$('bkImp').onclick=openImport;
+});
+}
+/* 使用说明（简短） */
+function openGuide(){
+openSheet('<h3>使用说明</h3><div class="tip">'+
+'<b>1.</b> 想到什么，写到最底下的框里，点「记下」<br>'+
+'<b>2.</b> 每次打开，上面会浮一件事；做完了点左边的圈<br>'+
+'<b>3.</b> 不想浮：点卡片下的「换一件 / 先不浮 / 不做了」<br>'+
+'<b>4.</b> 点「全部」翻所有；点「···」换颜色、加分类、导出备份<br>'+
+'<b>5.</b> 内容只存在这台手机，换手机前记得在「···」里导出'+
+'</div><div class="btns"><button class="main" id="gdOk">知道了</button></div>', function(){
+$('gdOk').onclick=closeSheet;
+});
+}
+function openExport(){
+var data=JSON.stringify({app:'shunshou',v:1,at:new Date().toISOString(),cats:state.cats,items:state.items});
+openSheet('<h3>导出</h3><textarea id="expTa" readonly>'+esc(data)+'</textarea>'+
+'<div class="btns"><button class="main" id="expCopy">一键复制</button><button id="expClose">好了</button></div>'+
+'<div class="sec">复制后贴到微信收藏 / 备忘录，就算备份好了</div>', function(){
+$('expCopy').onclick=function(){ copyText(data,'已复制，去贴到安全的地方'); };
+$('expClose').onclick=closeSheet;
+});
+}
+function openImport(){
+openSheet('<h3>导入</h3><textarea id="impTa" placeholder="把之前导出的那段文字粘到这儿"></textarea>'+
+'<div class="btns"><button class="main" id="impGo">导入</button><button id="impFile">选个 .json 文件</button></div>'+
+'<div class="sec">导入会覆盖现在的内容，先导出备份一下更稳</div>', function(){
+$('impGo').onclick=function(){ doImport($('impTa').value); };
+$('impFile').onclick=function(){ $('fileInput').click(); };
+});
+}
+$('fileInput').onchange=function(){
+var f=this.files&&this.files[0]; if(!f) return;
+var r=new FileReader(); r.onload=function(){ doImport(String(r.result)); };
+r.readAsText(f); this.value='';
+};
+function doImport(txt){
+if(!txt||!txt.trim()){ toast('还没贴东西进来'); return; }
+try{
+var d=JSON.parse(txt);
+var arr=(d&&d.items)?d.items:d;
+if(!isArr(arr)) throw 0;
+var cats=(d&&isArr(d.cats))?d.cats.filter(function(c){ return c&&c.k&&c.n; }):[];
+var known={}; BUILTIN.concat(cats).forEach(function(c){ known[c.k]=1; });
+var clean=arr.filter(function(x){ return x&&x.text; }).map(function(x){
+var ck=known[x.cat]?x.cat:classify(String(x.text));
+return { id:x.id||uid(), text:String(x.text), cat:ck,
+scenes:isArr(x.scenes)?x.scenes:null,
+due:x.due||null, done:!!x.done, doneAt:x.doneAt||0,
+quiet:!!x.quiet, dropped:!!x.dropped, created:x.created||Date.now() };
+});
+if(!confirm('导入 '+clean.length+' 条，会覆盖现在的内容，确定？')) return;
+state.items=clean; state.cats=cats; save(); render(); closeSheet(); toast('导入好了');
+}catch(e){ toast('这段文字读不出来'); }
+}
+function openHomeTip(){
+openSheet('<h3>加到手机主屏</h3><div class="tip">'+
+'<b>1.</b> 先点下面的「复制本页地址」<br>'+
+'<b>2.</b> 打开你手机自带的浏览器（小米 / 华为 / Safari 都行）<br>'+
+'<b>3.</b> 把地址粘到 ——'+
+'<span class="big">最上面那条「网址栏」</span>'+
+'<span class="no">不是中间那个搜索框。贴进搜索框只会变成搜索结果，页面打不开。</span><br>'+
+'<b>4.</b> 打开后点 <b>底部或右上角的菜单（⋮ 或 ···）</b> → <b>添加到主屏 / 桌面</b><br><br>'+
+'<b class="no">别在微信里直接打开</b>：微信是简化窗口，那儿的「添加到桌面」多半是灰的，点不动。'+
+'</div><div class="btns"><button class="main" id="tipCopy">复制本页地址</button><button id="tipClose">知道了</button></div>', function(){
+$('tipCopy').onclick=function(){ copyText(location.href,'地址已复制'); };
+$('tipClose').onclick=closeSheet;
+});
+}
+/* ---------------- events ---------------- */
+$('form').onsubmit=function(e){
+e.preventDefault();
+var el=$('input'), t=el.value.trim();
+if(!t) return;
+state.items.unshift({ id:uid(), text:t, cat:classify(t), scenes:null, due:extractDate(t), done:false, created:Date.now() });
+el.value=''; save();
+state.view=null; sessionSkip=[];
+render();
+};
+$('btnFilter').onclick=function(){ state.view = state.view ? null : 'all'; render(); };
+$('btnMore').onclick=openMore;
+document.addEventListener('visibilitychange', function(){ if(!document.hidden) render(); });
+load(); checkNewDay(); render(); hitView();
+})();
