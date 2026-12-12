@@ -42,6 +42,7 @@ header{padding:34px 0 6px;display:flex;align-items:flex-end;justify-content:spac
 }
 .corner .icn svg{width:20px;height:20px}
 
+/* 一行彩色标签（翻翻时用） */
 .filter{
   display:flex;gap:8px;margin:16px -20px 0;padding:4px 20px 6px;
   overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;
@@ -83,6 +84,7 @@ main{margin-top:6px}
 .empty b{display:block;font-size:15.5px;font-weight:600}
 .empty small{font-size:13px;opacity:.8}
 
+/* 今日浮现 卡 */
 .surface{margin-top:18px;border-radius:22px;padding:18px 18px 16px;box-shadow:var(--shadow);animation:pop .3s cubic-bezier(.2,.9,.3,1)}
 .surface .lab{font-size:12.5px;color:var(--muted);letter-spacing:1px;margin-bottom:12px}
 .surface .row2{display:flex;align-items:flex-start;gap:12px}
@@ -151,6 +153,11 @@ main{margin-top:6px}
 .sheet input.ti{
   width:100%;height:52px;border:0;outline:0;border-radius:16px;background:var(--card);
   padding:0 17px;font-size:16px;box-shadow:var(--shadow);margin-bottom:4px;
+}
+.sheet textarea{
+  width:100%;min-height:120px;border:0;outline:0;border-radius:16px;background:var(--card);
+  padding:15px 17px;font-size:16px;line-height:1.6;box-shadow:var(--shadow);
+  resize:none;margin-bottom:4px;
 }
 .dots{display:flex;flex-wrap:wrap;gap:11px;padding:4px 2px}
 .dots button{width:38px;height:38px;border-radius:50%;transition:transform .15s ease;position:relative}
