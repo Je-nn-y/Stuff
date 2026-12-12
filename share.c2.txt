@@ -1,0 +1,156 @@
+ment.createElement('textarea');
+ta.value=str; ta.style.position='fixed'; ta.style.opacity='0';
+document.body.appendChild(ta); ta.select();
+try{ document.execCommand('copy'); done(); }catch(e){ toast('复制失败，长按选中吧'); }
+document.body.removeChild(ta);
+}
+if(navigator.clipboard && navigator.clipboard.writeText){
+navigator.clipboard.writeText(str).then(done, fb);
+} else fb();
+}
+/* ---------------- theme ---------------- */
+function applyTheme(){
+var t = THEMES[state.theme], r = document.documentElement.style;
+r.setProperty('--bg', t.bg);
+r.setProperty('--card', t.card);
+r.setProperty('--ink', t.ink);
+r.setProperty('--ink2', t.ink2);
+r.setProperty('--muted', t.muted);
+r.setProperty('--line', t.line);
+r.setProperty('--accent', t.accent);
+r.setProperty('--shadow', t.shadow);
+var mt = document.querySelector('meta[name=theme-color]');
+if(mt) mt.setAttribute('content', t.bg);
+}
+/* ---------------- render ---------------- */
+function greeting(){
+var h=new Date().getHours();
+if(h<5) return '晚上好';
+if(h<11) return '早上好';
+if(h<18) return '下午好';
+return '晚上好';
+}
+function activeItems(){ return state.items.filter(function(i){ return !i.done && !i.dropped; }); }
+function dueSoon(){ return activeItems().filter(function(i){ return i.due && dayDiff(i.due) <= 3; }); }
+/* 今日浮现：所有可浮条目（含到期）纯随机浮一件；quiet 与本次"换一件"跳过的不浮 */
+function surfaceItem(){
+var pool=activeItems().filter(function(i){ return !i.quiet && sessionSkip.indexOf(i.id)<0; });
+if(!pool.length) return null;
+/* 真·随机：所有可浮条目（含到期）一视同仁随机浮，不再让到期的插队 */
+return pool[Math.floor(Math.random()*pool.length)];
+}
+/* 全部显示：把"先不浮"和"换一件"跳过的都放回来，回到今日浮现 */
+function refloatAll(){
+state.items.forEach(function(i){ i.quiet=false; });
+sessionSkip=[];
+state.view=null;
+save(); render(); toast('都浮上来啦');
+}
+function render(){
+applyTheme();
+$('hello').textContent=greeting();
+$('btnFilter').textContent = state.view ? '收起' : '全部';
+$('btnFilter').className = state.view ? 'on' : '';
+var bn=$('btnNight');
+if(bn){
+bn.innerHTML = (state.theme==='night')
+? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>'
+: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+bn.onclick=function(){
+if(state.theme==='night'){ state.theme = THEMES[state.lastLight] ? state.lastLight : 'classic'; }
+else { state.lastLight = state.theme; state.theme='night'; }
+save(); render();
+};
+}
+var main=$('list'); main.innerHTML='';
+if(state.view){
+var row=document.createElement('div'); row.className='filter';
+filterList().forEach(function(f){
+var b=document.createElement('button');
+var n=viewItems(f.k).length;
+b.innerHTML=esc(f.n)+(n?'<span class="n">'+n+'</span>':'');
+if(state.view===f.k){
+if(f.ci>=0){ b.style.background=pal(f.ci)[0]; b.style.color=pal(f.ci)[1]; }
+else { b.style.background=THEMES[state.theme].ink; b.style.color=THEMES[state.theme].bg; }
+}
+b.onclick=function(){ state.view=f.k; render(); };
+row.appendChild(b);
+});
+main.appendChild(row);
+var arr=viewItems(state.view);
+if(!arr.length) emptyBox(main,'这里还空着');
+else arr.forEach(function(it){ main.appendChild(itemNode(it)); });
+if(state.view==='all'){
+var rb=document.createElement('button'); rb.className='more-link';
+rb.textContent='把这些重新浮上去 ›';
+rb.onclick=refloatAll;
+main.appendChild(rb);
+}
+return;
+}
+/* 默认：今日浮现 */
+var surf=surfaceItem();
+var active=activeItems();
+if(!surf){
+var e=document.createElement('div'); e.className='surface empty-surface';
+if(active.length){
+e.innerHTML='<div class="lab">今日浮现</div><div class="txt">这一轮没浮出来的都收着了</div><div class="due">想看全部就点 · <button id="refloat" style="background:none;color:var(--ink2);text-decoration:underline;font-weight:600">全部显示</button></div>';
+} else {
+e.innerHTML='<div class="lab">今日浮现</div><div class="txt">暂时没什么要惦记的</div><div class="due">想到什么，往下面写就行</div>';
+}
+main.appendChild(e);
+var rf=$('refloat'); if(rf) rf.onclick=refloatAll;
+return;
+}
+main.appendChild(surfaceNode(surf));
+var rest = active.length - 1;
+if(rest>0){
+var m=document.createElement('button'); m.className='more-link';
+m.textContent='还有 '+rest+' 件记着 · 翻翻 ›';
+m.onclick=function(){ state.view='all'; render(); };
+main.appendChild(m);
+}
+}
+function surfaceNode(it){
+var c=getCat(it.cat), bg=catBg(c), fg=catFg(c);
+var el=document.createElement('div'); el.className='surface'; el.style.background=bg;
+var due = it.due ? dueText(it.due) : '';
+var dueN = dueSoon().length;
+el.innerHTML =
+'<div class="lab">今日浮现'+(dueN>1?' · 还有 '+(dueN-1)+' 件也快到了':'')+'</div>'+
+'<div class="row2"><button class="schk" aria-label="完成"></button>'+
+'<div class="stxt">'+esc(it.text)+(due?'<div class="sdue">'+due+'</div>':'')+'</div></div>'+
+'<div class="surf-actions">'+
+'<button class="s-ic s-swap" aria-label="换一件">'+
+'<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.3L21 7"/><path d="M21 3v4h-4"/><path d="M21 12a9 9 0 0 1-15.5 6.3L3 17"/><path d="M3 21v-4h4"/></svg></span>'+
+'<span class="cap">换一件</span>'+
+'</button>'+
+'<button class="s-ic s-quiet" aria-label="先不浮这条">'+
+'<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg></span>'+
+'<span class="cap">先不浮</span>'+
+'</button>'+
+'<button class="s-ic s-drop" aria-label="不做了">'+
+'<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg></span>'+
+'<span class="cap">不做了</span>'+
+'</button>'+
+'</div>';
+var chk=el.querySelector('.schk'); chk.style.borderColor=fg;
+chk.onclick=function(e){ e.stopPropagation(); it.done=true; it.doneAt=Date.now(); save(); render(); toast('搞定一件'); };
+el.querySelector('.stxt').onclick=function(){ openItemSheet(it); };
+el.querySelector('.s-swap').onclick=function(){ sessionSkip.push(it.id); render(); };
+el.querySelector('.s-quiet').onclick=function(){ it.quiet=true; save(); render(); toast('这条先不浮了'); };
+el.querySelector('.s-drop').onclick=function(){ it.dropped=true; save(); render(); toast('不做了，在「不做了」里能放回'); };
+return el;
+}
+function filterList(){
+var l = [{k:'all',n:'全部',ci:-1},{k:'due',n:'快到期',ci:1}];
+allCats().forEach(function(c){ l.push({k:c.k, n:c.n, ci:c.ci}); });
+l.push({k:'done', n:'已搞定', ci:-1});
+l.push({k:'drop', n:'不做了', ci:-1});
+return l;
+}
+function viewItems(k){
+var all=state.items;
+if(k==='done') return all.filter(function(i){ return i.done; });
+if(k==='drop') return all.filter(function(i){ return i.dropped; });
+var act=activ
