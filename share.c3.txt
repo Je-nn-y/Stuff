@@ -1,0 +1,166 @@
+eItems();
+if(k==='all') return act;
+if(k==='due') return act.filter(function(i){ return !!i.due; }).sort(function(a,b){ return a.due<b.due?-1:1; });
+return act.filter(function(i){ return i.cat===k; });
+}
+function itemNode(it){
+var c=getCat(it.cat), bg=catBg(c), fg=catFg(c);
+var el=document.createElement('div');
+el.className='item'+((it.done||it.dropped)?' is-done':'');
+el.innerHTML=
+'<button class="chk'+(it.done?' done':'')+'" aria-label="完成"></button>'+
+'<div class="body"><div class="txt">'+esc(it.text)+'</div><div class="meta">'+
+'<button class="tag" style="background:'+bg+';color:'+fg+'">'+esc(c.n)+'</button>'+
+(it.due?'<span class="due">'+dueText(it.due)+'</span>':'')+
+((it.done||it.dropped)?'<button class="restore">'+(it.dropped?'放回':'恢复')+'</button>':'')+
+'</div></div>';
+var chk=el.querySelector('.chk');
+if(it.done){ chk.style.background=bg; chk.style.borderColor=bg; chk.style.color=fg; }
+chk.onclick=function(){ it.done=!it.done; it.doneAt=it.done?Date.now():0; save(); render(); };
+el.querySelector('.tag').onclick=function(){ openItemSheet(it); };
+var r=el.querySelector('.restore');
+if(r) r.onclick=function(){ it.done=false; it.dropped=false; save(); render(); toast('放回来了'); };
+return el;
+}
+function emptyBox(main,msg){
+var e=document.createElement('div'); e.className='empty';
+e.innerHTML='<b>'+esc(msg)+'</b>';
+main.appendChild(e);
+}
+/* ---------------- sheets ---------------- */
+function openSheet(html, after){
+$('sheetBody').innerHTML=html;
+$('mask').classList.add('on'); $('sheet').classList.add('on');
+$('sheet').scrollTop=0;
+if(after) after();
+}
+function closeSheet(){ $('mask').classList.remove('on'); $('sheet').classList.remove('on'); }
+$('mask').onclick=closeSheet;
+/* 单条：只管上色 + 到期 + 删除（不强迫整理） */
+function openItemSheet(it){
+var h='<h3>这条算哪类</h3><div class="chips">';
+allCats().forEach(function(c){
+h+='<button class="tag" data-cat="'+c.k+'" style="background:'+catBg(c)+';color:'+catFg(c)+'">'+esc(c.n)+'</button>';
+});
+h+='<button class="add" id="addCat">＋ 新分类</button></div>';
+h+='<div class="sec">这条（只管上色，不影响浮现）</div>';
+h+= it.due
+? '<button class="row" id="clrDue">去掉「'+dueText(it.due)+'」<span class="cnt">›</span></button>'
+: '<button class="row" id="setDue">给它加个到期日<span class="cnt">›</span></button>';
+h+= it.quiet
+? '<button class="row" id="unQuiet">让它在「今日浮现」里出现<span class="cnt">›</span></button>'
+: '<button class="row" id="setQuiet">先不浮：别在「今日浮现」里出现<span class="cnt">›</span></button>';
+h+= it.dropped
+? '<button class="row" id="unDrop">不做了？把它放回来<span class="cnt">›</span></button>'
+: '<button class="row" id="setDrop">不做了：收进「不做了」<span class="cnt">›</span></button>';
+h+='<div class="btns"><button class="danger" id="delIt">永久删掉</button><button id="cl">关掉</button></div>';
+openSheet(h, function(){
+var bs=$('sheetBody').querySelectorAll('.tag[data-cat]');
+for(var i=0;i<bs.length;i++)(function(b){
+b.onclick=function(){ it.cat=b.getAttribute('data-cat'); save(); render(); closeSheet(); };
+})(bs[i]);
+$('addCat').onclick=function(){ openNewCat(it); };
+var cd=$('clrDue'); if(cd) cd.onclick=function(){ it.due=null; save(); render(); closeSheet(); };
+var sd=$('setDue'); if(sd) sd.onclick=function(){
+var s=prompt('写个日期，比如 8月25日 或 25号');
+if(s){ var d=extractDate(s); if(d){ it.due=d; save(); render(); closeSheet(); } else toast('没看懂这个日期'); }
+};
+var sq=$('setQuiet'); if(sq) sq.onclick=function(){ it.quiet=true; save(); render(); closeSheet(); toast('这条先不浮了'); };
+var uq=$('unQuiet'); if(uq) uq.onclick=function(){ it.quiet=false; save(); render(); closeSheet(); toast('好了，会再浮出来'); };
+var sd2=$('setDrop'); if(sd2) sd2.onclick=function(){ it.dropped=true; save(); render(); closeSheet(); toast('不做了，在「不做了」里能放回'); };
+var ud2=$('unDrop'); if(ud2) ud2.onclick=function(){ it.dropped=false; save(); render(); closeSheet(); toast('放回来了'); };
+$('delIt').onclick=function(){
+if(confirm('删掉「'+it.text+'」？')){
+state.items=state.items.filter(function(x){ return x.id!==it.id; });
+save(); render(); closeSheet();
+}
+};
+$('cl').onclick=closeSheet;
+});
+}
+/* 新建分类（只选名字 + 颜色，不上地点） */
+function openNewCat(applyTo){
+var pick={ ci:6 };
+var h='<h3>新分类</h3>'+
+'<input class="ti" id="ncName" placeholder="叫什么？比如 看病、宠物、旅行" maxlength="6">'+
+'<div class="sec">什么颜色</div><div class="dots" id="ncDots"></div>'+
+'<div class="btns"><button class="main" id="ncSave">建好了</button><button id="ncCancel">算了</button></div>';
+openSheet(h, function(){
+var dots=$('ncDots');
+THEMES[state.theme].pal.forEach(function(p,i){
+var b=document.createElement('button');
+b.style.background=p[0];
+if(i===pick.ci) b.className='sel';
+b.onclick=function(){
+pick.ci=i;
+var all=dots.querySelectorAll('button');
+for(var j=0;j<all.length;j++) all[j].className='';
+b.className='sel';
+};
+dots.appendChild(b);
+});
+$('ncSave').onclick=function(){
+var n=$('ncName').value.trim();
+if(!n){ toast('先给它起个名'); return; }
+if(allCats().filter(function(c){ return c.n===n; })[0]){ toast('已经有这个分类了'); return; }
+var c={ k:'c'+uid(), n:n, ci:pick.ci };
+state.cats.push(c);
+if(applyTo) applyTo.cat=c.k;
+save(); render(); closeSheet(); toast('加好了');
+};
+$('ncCancel').onclick=function(){ applyTo ? openItemSheet(applyTo) : openCatManage(); };
+setTimeout(function(){ $('ncName').focus(); }, 260);
+});
+}
+/* 改分类（改名 + 换色） */
+function openEditCat(c){
+var pick={ ci:c.ci };
+var h='<h3>改分类</h3>'+
+'<input class="ti" id="ecName" value="'+esc(c.n)+'" maxlength="6">'+
+'<div class="sec">换个颜色</div><div class="dots" id="ecDots"></div>'+
+'<div class="btns"><button class="main" id="ecSave">保存</button><button id="ecCancel">算了</button></div>';
+openSheet(h, function(){
+var dots=$('ecDots');
+THEMES[state.theme].pal.forEach(function(p,i){
+var b=document.createElement('button');
+b.style.background=p[0];
+if(i===pick.ci) b.className='sel';
+b.onclick=function(){
+pick.ci=i;
+var all=dots.querySelectorAll('button');
+for(var j=0;j<all.length;j++) all[j].className='';
+b.className='sel';
+};
+dots.appendChild(b);
+});
+$('ecSave').onclick=function(){
+var n=$('ecName').value.trim();
+if(!n){ toast('给它留个名字'); return; }
+if(allCats().filter(function(x){ return x.n===n && x.k!==c.k; })[0]){ toast('已经有这个分类了'); return; }
+c.n=n; c.ci=pick.ci;
+save(); render(); openCatManage(); toast('改好了');
+};
+$('ecCancel').onclick=function(){ openCatManage(); };
+});
+}
+/* 管理分类 */
+function openCatManage(){
+var h='<h3>我的分类</h3>';
+h+='<div class="sec">自带的</div>';
+BUILTIN.forEach(function(c){
+h+='<div class="row"><span class="swatch"><i style="background:'+catBg(c)+'"></i>'+esc(c.n)+'</span><span class="cnt">自动归类</span></div>';
+});
+h+='<div class="sec">我加的</div>';
+if(!state.cats.length){
+h+='<div class="row"><span class="cnt">还没有，点下面加一个</span></div>';
+} else {
+state.cats.forEach(function(c){
+h+='<div class="row"><span class="swatch"><i style="background:'+catBg(c)+'"></i>'+esc(c.n)+'</span>'+
+'<span><button class="cnt" data-edit="'+c.k+'" style="margin-right:14px">改</button>'+
+'<button class="cnt" data-del="'+c.k+'">删</button></span></div>';
+});
+}
+h+='<div class="btns"><button class="main" id="cmAdd">＋ 新分类</button><button id="cmClose">好了</button></div>';
+openSheet(h, function(){
+var es=$('sheetBody').querySelectorAll('[data-edit]');
+for(var q=0;q<es.length
