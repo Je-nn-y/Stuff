@@ -2,9 +2,15 @@
 'use strict';
 
 var KEY = window.SHUNSHOU_KEY || 'shunshou.share.v1';
+var IS_MAIN = !!window.SHUNSHOU_MAIN;   /* 只有主站显示访问次数 */
 
-/* 更新了什么：想改这段文字，只改这一行就行 */
-var UPDATE_NOTE = '这一版把设置分好了类，加了个网页图标，顶上那句话也能自己改了；不想要的内置分类现在也能删掉。';
+/* 更新了什么：对外发布的更新说明，别写加图标这种小事 */
+var UPDATE_NOTE = [
+  '每天打开，自动浮出一件值得先做的事',
+  '想到什么直接写，自动归好类，不用费心整理',
+  '不想做可以换一件、先不浮，或收进「不做了」',
+  '内容只保存在自己的手机里，随时能导出备份'
+];
 
 /* ---------------- 配色 ---------------- */
 var THEMES = {
@@ -212,7 +218,7 @@ function greeting(){
   if(state.hello) return state.hello;
   var h=new Date().getHours();
   if(h<5) return '晚上好';
-  if(h<11) return '早上好';
+  if(h<12) return '早上好';
   if(h<18) return '下午好';
   return '晚上好';
 }
@@ -287,9 +293,9 @@ function render(){
   if(!surf){
     var e=document.createElement('div'); e.className='surface empty-surface';
     if(active.length){
-      e.innerHTML='<div class="lab">今日浮现</div><div class="txt">这一轮没浮出来的都收着了</div><div class="due">想看全部就点 · <button id="refloat" style="background:none;color:var(--ink2);text-decoration:underline;font-weight:600">全部显示</button></div>';
+      e.innerHTML='<div class="txt">这一轮没浮出来的都收着了</div><div class="due">想看全部就点 · <button id="refloat" style="background:none;color:var(--ink2);text-decoration:underline;font-weight:600">全部显示</button></div>';
     } else {
-      e.innerHTML='<div class="lab">今日浮现</div><div class="txt">暂时没什么要惦记的</div><div class="due">想到什么，往下面写就行</div>';
+      e.innerHTML='<div class="txt">暂时没什么要惦记的</div>';
     }
     main.appendChild(e);
     var rf=$('refloat'); if(rf) rf.onclick=refloatAll;
@@ -311,7 +317,7 @@ function surfaceNode(it){
   var due = it.due ? dueText(it.due) : '';
   var dueN = dueSoon().length;
   el.innerHTML =
-    '<div class="lab">今日浮现'+(dueN>1?' · 还有 '+(dueN-1)+' 件也快到了':'')+'</div>'+
+    (dueN>1 ? '<div class="lab">还有 '+(dueN-1)+' 件也快到了</div>' : '')+
     '<div class="row2"><button class="schk" aria-label="完成"></button>'+
     '<div class="stxt">'+esc(it.text)+(due?'<div class="sdue">'+due+'</div>':'')+'</div></div>'+
     '<div class="surf-actions">'+
@@ -401,8 +407,8 @@ function openItemSheet(it){
     ? '<button class="row" id="clrDue">去掉「'+dueText(it.due)+'」<span class="cnt">›</span></button>'
     : '<button class="row" id="setDue">给它加个到期日<span class="cnt">›</span></button>';
   h+= it.quiet
-    ? '<button class="row" id="unQuiet">让它在「今日浮现」里出现<span class="cnt">›</span></button>'
-    : '<button class="row" id="setQuiet">先不浮：别在「今日浮现」里出现<span class="cnt">›</span></button>';
+    ? '<button class="row" id="unQuiet">让它再浮出来<span class="cnt">›</span></button>'
+    : '<button class="row" id="setQuiet">先不浮：这次先不显示<span class="cnt">›</span></button>';
   h+= it.dropped
     ? '<button class="row" id="unDrop">不做了？把它放回来<span class="cnt">›</span></button>'
     : '<button class="row" id="setDrop">不做了：收进「不做了」<span class="cnt">›</span></button>';
@@ -472,7 +478,7 @@ function openEditCat(c){
   var pick={ ci:c.ci };
   var h='<h3>改分类</h3>'+
     '<input class="ti" id="ecName" value="'+esc(c.n)+'" maxlength="6">'+
-    '<div class="sec">换个颜色</div><div class="dots" id="ecDots"></div>'+
+    '<div class="sec">配色</div><div class="dots" id="ecDots"></div>'+
     '<div class="btns"><button class="main" id="ecSave">保存</button><button id="ecCancel">算了</button></div>';
   openSheet(h, function(){
     var dots=$('ecDots');
@@ -501,23 +507,12 @@ function openEditCat(c){
 
 /* 管理分类 */
 function openCatManage(){
-  var h='<h3>我的分类</h3>';
-  h+='<div class="sec">自带的</div>';
+  var h='<h3>分类</h3>';
   BUILTIN.forEach(function(c){
     h+='<div class="row"><span class="swatch"><i style="background:'+catBg(c)+'"></i>'+esc(c.n)+'</span>'+
-       (c.k==='todo' ? '<span class="cnt">兜底 · 不能删</span>'
-        : '<button class="cnt" data-hide="'+c.k+'">不用它</button>')+'</div>';
+       (c.k==='todo' ? ''
+        : '<button class="bin" data-hide="'+c.k+'" title="不用它" aria-label="不用它" style="background:none;border:0;color:var(--muted);cursor:pointer;padding:6px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;display:block"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v7M14 10v7"/></svg></button>')+'</div>';
   });
-  h+='<div class="sec">我加的</div>';
-  if(!state.cats.length){
-    h+='<div class="row"><span class="cnt">还没有，点下面加一个</span></div>';
-  } else {
-    state.cats.forEach(function(c){
-      h+='<div class="row"><span class="swatch"><i style="background:'+catBg(c)+'"></i>'+esc(c.n)+'</span>'+
-         '<span><button class="cnt" data-edit="'+c.k+'" style="margin-right:14px">改</button>'+
-         '<button class="cnt" data-del="'+c.k+'">删</button></span></div>';
-    });
-  }
   h+='<div class="btns"><button class="main" id="cmAdd">＋ 新分类</button><button id="cmClose">好了</button></div>';
   openSheet(h, function(){
     var es=$('sheetBody').querySelectorAll('[data-edit]');
@@ -560,7 +555,7 @@ function openCatManage(){
 
 /* 换配色 */
 function openTheme(){
-  var h='<h3>换个颜色</h3>';
+  var h='<h3>配色</h3>';
   THEME_ORDER.forEach(function(k){
     var t=THEMES[k], sw='';
     t.pal.slice(0,5).forEach(function(p){ sw+='<i style="background:'+p[0]+'"></i>'; });
@@ -580,17 +575,17 @@ function openTheme(){
 function openMore(){
   var h='<h3>顺手</h3>'+
     '<div class="sec">顺眼一点</div>'+
-      '<button class="row" id="mTheme">换个颜色<span class="cnt">'+THEMES[state.theme].n+' ›</span></button>'+
-      '<button class="row" id="mHello">顶上那句话<span class="cnt">'+(state.hello?esc(state.hello):'自动')+' ›</span></button>'+
-      '<button class="row" id="mCat">我的分类<span class="cnt">'+allCats().length+' 个 ›</span></button>'+
+      '<button class="row" id="mTheme">配色<span class="cnt">'+THEMES[state.theme].n+' ›</span></button>'+
+      '<button class="row" id="mHello">欢迎语<span class="cnt">'+(state.hello?esc(state.hello):'自动')+' ›</span></button>'+
+      '<button class="row" id="mCat">分类<span class="cnt">'+allCats().length+' 个 ›</span></button>'+
     '<div class="sec">看看</div>'+
       '<button class="row" id="mGuide">使用说明<span class="cnt">›</span></button>'+
-      '<button class="row" id="mNew">小更新<span class="cnt">›</span></button>'+
-      '<button class="row" id="mWish">想改点什么<span class="cnt">›</span></button>'+
+      '<button class="row" id="mNew">更新<span class="cnt">›</span></button>'+
+      '<button class="row" id="mWish">建议<span class="cnt">›</span></button>'+
     '<div class="sec">存好带上</div>'+
       '<button class="row" id="mBackup">备份<span class="cnt">›</span></button>'+
       '<button class="row" id="mHome">加到手机主屏<span class="cnt">›</span></button>'+
-    '<div class="row">被打开过 <span class="cnt" id="viewN" style="margin-left:6px">…</span> 次</div>';
+    (IS_MAIN ? '<div class="row">被打开过 <span class="cnt" id="viewN" style="margin-left:6px">…</span> 次</div>' : '');
   openSheet(h, function(){
     $('mTheme').onclick=openTheme;
     $('mHello').onclick=openHello;
@@ -600,33 +595,33 @@ function openMore(){
     $('mWish').onclick=openWish;
     $('mBackup').onclick=openBackup;
     $('mHome').onclick=openHomeTip;
-    readView(function(n){ var el=$('viewN'); if(el) el.textContent = (n===null?'记不清':n); });
+    if(IS_MAIN) readView(function(n){ var el=$('viewN'); if(el) el.textContent = (n===null?'记不清':n); });
   });
 }
 
-/* 顶上那句话 */
+/* 欢迎语 */
 function openHello(){
-  openSheet('<h3>顶上那句话</h3>'+
+  openSheet('<h3>欢迎语</h3>'+
     '<input class="ti" id="hlTa" placeholder="比如：今天也要顺手呀" maxlength="16" value="'+esc(state.hello)+'">'+
-    '<div class="tip" style="margin-top:10px">留空就按时间自动说「早上好 / 下午好 / 晚上好」。</div>'+
-    '<div class="btns"><button class="main" id="hlSave">存好</button><button id="hlReset">用回自动</button></div>', function(){
+    '<div class="tip" style="margin-top:10px">默认「早上好 / 下午好 / 晚上好」。</div>'+
+    '<div class="btns"><button class="main" id="hlSave">存好</button><button id="hlReset">用回默认</button></div>', function(){
     $('hlSave').onclick=function(){ state.hello=$('hlTa').value.trim(); save(); render(); closeSheet(); toast('改好了'); };
-    $('hlReset').onclick=function(){ state.hello=''; save(); render(); closeSheet(); toast('改回自动啦'); };
+    $('hlReset').onclick=function(){ state.hello=''; save(); render(); closeSheet(); toast('改回默认啦'); };
     setTimeout(function(){ var t=$('hlTa'); if(t) t.focus(); },260);
   });
 }
 
-/* 小更新 */
+/* 更新 */
 function openWhatsNew(){
-  openSheet('<h3>小更新</h3><div class="tip">'+esc(UPDATE_NOTE)+'</div>'+
+  openSheet('<h3>更新</h3><div class="tip">'+UPDATE_NOTE.map(function(x){ return '· '+esc(x); }).join('<br>')+'</div>'+
     '<div class="btns"><button class="main" id="nwOk">知道了</button></div>', function(){
     $('nwOk').onclick=closeSheet;
   });
 }
 
-/* 想改点什么：写下建议，复制发给我 */
+/* 建议：写下建议，复制发给我 */
 function openWish(){
-  openSheet('<h3>想改点什么</h3>'+
+  openSheet('<h3>建议</h3>'+
     '<textarea id="wishTa" placeholder="想加什么功能？哪里不好用？写下来"></textarea>'+
     '<div class="btns"><button class="main" id="wishCopy">复制建议</button><button id="wishClose">关掉</button></div>', function(){
     $('wishCopy').onclick=function(){
@@ -735,5 +730,5 @@ $('btnFilter').onclick=function(){ state.view = state.view ? null : 'all'; rende
 $('btnMore').onclick=openMore;
 document.addEventListener('visibilitychange', function(){ if(!document.hidden) render(); });
 
-load(); checkNewDay(); render(); hitView();
+load(); checkNewDay(); render(); if(IS_MAIN) hitView();
 })();
